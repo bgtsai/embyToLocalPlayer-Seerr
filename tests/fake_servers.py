@@ -42,8 +42,9 @@ def seerr_page(kind):
     seasons = ''
     if kind == 'tv':
         rows1 = ''.join(row(i + 1, n) for i, n in enumerate(SEERR_NAMES[1]))
-        seasons = f'''<div class="season"><button class="sbtn" data-s="2">第 2 季2 集可觀看</button></div>
-<div class="season"><button class="sbtn" data-s="1">第 1 季2 集可觀看</button><div class="panel">{rows1}</div></div>'''
+        # 照實機結構（2026-12-08 量）：季的 button 與展開內容是同一層的兄弟，內容緊接在自己那一季的 button 後面
+        seasons = f'''<div class="flex w-full flex-col space-y-2"><button class="sbtn" data-s="2">第 2 季2 集可觀看</button>
+<button class="sbtn" data-s="1">第 1 季2 集可觀看</button><div><div class="panel">{rows1}</div></div></div>'''
     rows2 = json.dumps(''.join(row(i + 1, n) for i, n in enumerate(SEERR_NAMES[2])))
     return f'''<!doctype html><html><head><title>測試 - Jellyseerr</title></head>
 <body style="background:#111827;color:#fff;font:14px sans-serif"><div id="__next">{SPLIT.format(jf=jf)}{seasons}</div>
@@ -51,8 +52,8 @@ def seerr_page(kind):
 // 模擬 React：按箭頭才生成選單節點，再按一次整個拿掉
 document.getElementById('dd').addEventListener('click',()=>{{const sp=document.getElementById('dd').parentElement;const m=sp.querySelector('.menu');
  if(m){{m.remove();return}} setTimeout(()=>{{const d=document.createElement('div');d.className='menu';d.innerHTML='<div class="py-1"><a class="mitem px-4 py-2" href="#trailer">觀看預告片</a></div>';sp.appendChild(d);}},0)}});
-document.querySelectorAll('.sbtn').forEach(b=>b.addEventListener('click',()=>{{if(b.dataset.s!=='2'||b.nextElementSibling)return;
- setTimeout(()=>{{const p=document.createElement('div');p.className='panel';p.innerHTML={rows2};b.after(p)}},300)}}));
+document.querySelectorAll('.sbtn').forEach(b=>b.addEventListener('click',()=>{{if(b.dataset.s!=='2'||b.nextElementSibling?.tagName==='DIV')return;
+ setTimeout(()=>{{const w=document.createElement('div');w.innerHTML='<div class="panel"></div>';w.firstChild.innerHTML={rows2};b.after(w)}},300)}}));
 </script></body></html>'''
 
 JF_PAGE = '''<!doctype html><html><head><title>Jellyfin</title></head><body><div class="skinHeader"></div><script>

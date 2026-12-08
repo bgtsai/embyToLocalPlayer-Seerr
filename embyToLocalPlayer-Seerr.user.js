@@ -425,9 +425,11 @@
     document.querySelectorAll('h3').forEach((h3) => {
       const m = h3.textContent.match(/^\s*(\d+)\s*-\s/);
       if (!m || h3.dataset.etlpsEp) return;
-      // 往上找第一個「直接子元素裡有 button」的祖先：那顆 button 就是這一季的標題列（第 N 季）。
+      // Seerr 3.5.1 的季清單是扁平的：[第 4 季 button][第 3 季 button]…[第 N 季 button][展開的 div]…，
+      // 展開的內容緊接在自己那一季的 button 後面。所以往上找「前一個兄弟是 button」的祖先，那顆就是這一季。
+      // 不能找「子元素裡有 button」的祖先：那會找到整個季清單、拿到第一顆（第 4 季）（v0.1.0 實機檢查抓到）。
       let btn = null;
-      for (let p = h3.parentElement; p && !btn; p = p.parentElement) btn = [...p.children].find((c) => c.tagName === 'BUTTON') || null;
+      for (let p = h3.parentElement; p && !btn; p = p.parentElement) btn = p.previousElementSibling?.tagName === 'BUTTON' ? p.previousElementSibling : null;
       if (!btn) return;
       const season = seasonOf(btn), ep = Number(m[1]);
       h3.dataset.etlpsEp = `${season}:${ep}`;
