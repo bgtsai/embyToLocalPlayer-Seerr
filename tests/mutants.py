@@ -3,6 +3,8 @@
 import subprocess, sys, os, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.join(HERE, '..', 'embyToLocalPlayer-Seerr.user.js')
 MUTANTS = [
+  ('季數讀整顆按鈕文字（英文會變第 12 季）', "for (let n = w.nextNode(); n && !m; n = w.nextNode()) m = n.data.match(/\\d+/);", "m = panelBtn.textContent.match(/\\d+/);"),
+  ('介面語言寫死中文', "const ZH = /^zh/i.test(", "const ZH = true || /^zh/i.test("),
   ('playbackUrl 走 /emby/', "playbackUrl: `${c.base}/Items/", "playbackUrl: `${c.base}/emby/Items/"),
   ('按「開啟 Jellyfin」不關提示框', "a.addEventListener('click', () => { t.remove(); action.run(); });", "a.addEventListener('click', () => { action.run(); });"),
   ('Jellyfin 沒有的集也放按鈕', "if (!itemId) return; // Jellyfin", "if (false) return; // Jellyfin"),

@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         embyToLocalPlayer-Seerr
 // @namespace    https://github.com/bgtsai/embyToLocalPlayer-Seerr
-// @version      0.1.3
+// @version      0.2.0
+// @description:en Play Jellyfin videos from Seerr pages in your local player (needs the embyToLocalPlayer local program)
 // @description  在 Seerr 頁面直接用本機播放器播放 Jellyfin 影片（需要 embyToLocalPlayer 的本機程式）
 // @author       bgtsai
 // @homepageURL  https://github.com/bgtsai/embyToLocalPlayer-Seerr
@@ -44,6 +45,24 @@
   const EPISODE_RETRY_MS = 30000;              // 逐集清單查詢失敗後多久再試
   const log = (...a) => console.log('[etlps]', ...a);
   log(`v${VERSION} 已載入`);
+
+  // 介面語言跟 Seerr 頁面（<html lang>），中文顯示中文，其他一律英文
+  const ZH = /^zh/i.test(document.documentElement.lang || navigator.language || '');
+  const STR = {
+    play: ['播放', 'Play'], close: ['關閉', 'Close'], openJf: ['開啟 Jellyfin', 'Open in Jellyfin'],
+    nowPlaying: ['正在播放', 'Now playing'],
+    timeout: ['連線逾時：Jellyfin 伺服器沒有回應', 'Timed out: the Jellyfin server did not respond'],
+    httpErr: ['Jellyfin 回應錯誤（HTTP {0}）', 'Jellyfin returned an error (HTTP {0})'],
+    netErr: ['連不到 Jellyfin：{0}。可能是 Tampermonkey 擋下了跨來源請求，或伺服器沒開', 'Cannot reach Jellyfin: {0}. Tampermonkey may have blocked the cross-origin request, or the server is down'],
+    epFail: ['無法向 Jellyfin 取得集數', 'Could not get episodes from Jellyfin'],
+    authTitle: ['Jellyfin 登入已失效，請重新登入', 'Jellyfin login has expired, please log in again'],
+    authSub: ['登入後回到這裡再按一次播放', 'Then come back here and press Play again'],
+    notFound: ['在 Jellyfin 找不到這部影片', 'This video was not found in Jellyfin'],
+    localTitle: ['本機播放程式沒有回應', 'The local player program is not responding'],
+    localSub: ['請確認 embyToLocalPlayer 已經開著', 'Make sure embyToLocalPlayer is running'],
+    playFail: ['播放失敗', 'Playback failed'], noJf: ['連不到 Jellyfin 伺服器', 'Cannot reach the Jellyfin server'],
+  };
+  const L = (k, ...a) => STR[k][ZH ? 0 : 1].replace(/\{(\d)\}/g, (_, i) => a[i]);
 
   // ── GM 請求 ───────────────────────────────────────────────
   function gmRequest({ method = 'GET', url, headers = {}, body, timeout = 15000 }) {
@@ -243,7 +262,7 @@
       a.etlps-play{display:inline-flex!important;align-items:center;gap:8px!important}
       a.etlps-play>*{display:none!important}
       a.etlps-play::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:${PLAY_MASK} center/16px 16px no-repeat;mask:${PLAY_MASK} center/16px 16px no-repeat;flex:none}
-      a.etlps-play::after{content:"播放"}
+      a.etlps-play::after{content:"${L('play')}"}
       a.etlps-play.etlps-busy::before{-webkit-mask:none;mask:none;background:none;box-sizing:border-box;border:2px solid #6b7280;border-top-color:#fff;border-radius:50%;animation:etlps-spin .8s linear infinite}
       @keyframes etlps-spin{to{transform:rotate(360deg)}}
       @keyframes etlps-in{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}
@@ -299,7 +318,7 @@
     }
     t.appendChild(body);
     if (closable) {
-      const x = document.createElement('button'); x.className = 'etlps-x'; x.textContent = '✕'; x.title = '關閉';
+      const x = document.createElement('button'); x.className = 'etlps-x'; x.textContent = '✕'; x.title = L('close');
       x.addEventListener('click', () => t.remove()); t.appendChild(x);
     }
     box.appendChild(t);
@@ -316,10 +335,10 @@
     log('查 Jellyfin 失敗', info);
     if (jfErrPath === location.pathname) return;
     jfErrPath = location.pathname;
-    const sub = e.kind === 'timeout' ? '連線逾時：Jellyfin 伺服器沒有回應'
-      : e.kind === 'http' ? `Jellyfin 回應錯誤（HTTP ${e.status}）`
-      : `連不到 Jellyfin：${info.msg}。可能是 Tampermonkey 擋下了跨來源請求，或伺服器沒開`;
-    toast({ kind: 'jferr', title: '無法向 Jellyfin 取得集數', sub, closable: true });
+    const sub = e.kind === 'timeout' ? L('timeout')
+      : e.kind === 'http' ? L('httpErr', e.status)
+      : L('netErr', info.msg);
+    toast({ kind: 'jferr', title: L('epFail'), sub, closable: true });
   }
 
   // 播放成功提示：照 embyToLocalPlayer 的 playNotifiy()（漸層卡片、閃動的 ▶、右下滑入、3 秒後滑出），使用者要求同樣式。
@@ -354,23 +373,23 @@
       ({ creds, jellyfinUrl } = pickCreds(media));
       const openJf = () => window.open(jellyfinUrl || (creds ? creds.base + '/web/' : '/'), '_blank', 'noopener');
       if (!creds || creds.invalid) {
-        toast({ kind: 'auth', title: 'Jellyfin 登入已失效，請重新登入', sub: '登入後回到這裡再按一次播放', action: { label: '開啟 Jellyfin', run: openJf }, closable: true });
+        toast({ kind: 'auth', title: L('authTitle'), sub: L('authSub'), action: { label: L('openJf'), run: openJf }, closable: true });
         return;
       }
       const id = itemId || (resolveItem ? await resolveItem(creds, media) : media.jfId);
-      if (!id) { toast({ kind: 'fail', title: '在 Jellyfin 找不到這部影片', closable: true }); return; }
+      if (!id) { toast({ kind: 'fail', title: L('notFound'), closable: true }); return; }
       const payload = await buildPayload(creds, id);
       try {
         const r = await gmRequest({ method: 'POST', url: LOCAL_SERVER_URL, body: payload, timeout: LOCAL_TIMEOUT_MS });
         if (r.status >= 400) throw Object.assign(new Error('HTTP ' + r.status), { kind: 'local' });
       } catch (e) {
-        toast({ kind: 'local', title: '本機播放程式沒有回應', sub: '請確認 embyToLocalPlayer 已經開著', closable: true });
+        toast({ kind: 'local', title: L('localTitle'), sub: L('localSub'), closable: true });
         return;
       }
       // 標題與副標照 embyToLocalPlayer：標題＝影集名或片名，副標＝集名（我們加上 SxxExx、用 Seerr 的集名）或年份。
       const m = payload.extraData.mainEpInfo;
       const isEp = m.Type === 'Episode';
-      const title = (isEp ? m.SeriesName : m.Name) || label || '正在播放';
+      const title = (isEp ? m.SeriesName : m.Name) || label || L('nowPlaying');
       const sub = isEp
         ? `${epLabel(m.ParentIndexNumber, m.IndexNumber)} ${await seerrEpisodeName(info.tmdbId, m.ParentIndexNumber, m.IndexNumber) || m.Name || ''}`.trim()
         : String(m.ProductionYear || '');
@@ -378,10 +397,10 @@
     } catch (e) {
       if (e.kind === 'auth' && creds) {
         markInvalid(creds);
-        toast({ kind: 'auth', title: 'Jellyfin 登入已失效，請重新登入', sub: '登入後回到這裡再按一次播放', action: { label: '開啟 Jellyfin', run: () => window.open(jellyfinUrl || creds.base + '/web/', '_blank', 'noopener') }, closable: true });
+        toast({ kind: 'auth', title: L('authTitle'), sub: L('authSub'), action: { label: L('openJf'), run: () => window.open(jellyfinUrl || creds.base + '/web/', '_blank', 'noopener') }, closable: true });
       } else {
         log('播放失敗', e);
-        toast({ kind: 'fail', title: '播放失敗', sub: e.kind === 'network' || e.kind === 'timeout' ? '連不到 Jellyfin 伺服器' : String(e.message || e), closable: true });
+        toast({ kind: 'fail', title: L('playFail'), sub: e.kind === 'network' || e.kind === 'timeout' ? L('noJf') : String(e.message || e), closable: true });
       }
     } finally {
       setBusy(false);
@@ -469,7 +488,7 @@
     it.className = first.className + ' etlps-menuitem';
     it.setAttribute('role', 'menuitem');
     it.innerHTML = EXT_SVG;
-    it.appendChild(document.createTextNode('開啟 Jellyfin'));
+    it.appendChild(document.createTextNode(L('openJf')));
     it.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       const href = a.dataset.etlpsHref || a.getAttribute('href');
@@ -480,7 +499,10 @@
 
   // 逐集清單
   function seasonOf(panelBtn) {
-    const m = panelBtn.textContent.match(/\d+/);
+    // 季名和「N 集可觀看」是分開的文字節點；英文介面串起來是「Season 12 Episodes」，所以只看第一個含數字的節點
+    const w = document.createTreeWalker(panelBtn, NodeFilter.SHOW_TEXT);
+    let m = null;
+    for (let n = w.nextNode(); n && !m; n = w.nextNode()) m = n.data.match(/\d+/);
     return m ? Number(m[0]) : 0; // 特別篇沒有數字＝第 0 季
   }
   async function wireEpisodes(info) {
@@ -516,7 +538,7 @@
       const wrap = h3.nextElementSibling;
       if (wrap) {
         const tag = document.createElement('button');
-        tag.type = 'button'; tag.className = 'etlps-tag'; tag.innerHTML = PLAY_SVG_SMALL + '<span>播放</span>';
+        tag.type = 'button'; tag.className = 'etlps-tag'; tag.innerHTML = PLAY_SVG_SMALL + '<span>' + L('play') + '</span>';
         tag.addEventListener('click', (e) => {
           e.preventDefault(); e.stopPropagation();
           if (tag.dataset.busy) return;

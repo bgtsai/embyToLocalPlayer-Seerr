@@ -8,17 +8,18 @@
 
 ## 功能
 
-![頁首：播放與開啟 Jellyfin](docs/img/header.png)
+![頁首：播放與開啟 Jellyfin](docs/img/zh-TW/header.png)
 
 
 - **電影頁、影集頁頁首**：原本的「Play on Jellyfin」換成「▶ 播放」；「開啟 Jellyfin」移到旁邊箭頭打開的選單第一項（原本的「觀看預告片」還在）。
-- **影集頁頁首的播放**：播 Jellyfin「接著看」的那一集；滑鼠停在按鈕上會顯示是哪一集（例如「S02E05 2.3_邏輯炸彈.hc」，集名跟 Seerr 頁面一致）。全部看完時從第 1 季第 1 集開始。
+- **影集頁頁首的播放**：播 Jellyfin「接著看」的那一集；滑鼠停在按鈕上會顯示是哪一集（例如「S02E05 集名」，集名跟 Seerr 頁面一致）。全部看完時從第 1 季第 1 集開始。
+- **介面語言**：跟著 Seerr 頁面的語言，中文 Seerr 顯示中文，其他語言一律顯示英文。
 - **逐集清單**：每一集的日期旁邊有「▶ 播放」小標籤（觸控也點得到）；滑鼠移到縮圖上，縮圖中間會出現圓形 ▶。Jellyfin 裡沒有的集數不會出現按鈕。
-![逐集清單：小標籤與縮圖上的播放鈕](docs/img/episodes.png)
+![逐集清單：第 1 集 Jellyfin 有，有「▶ 播放」小標籤，滑鼠停在縮圖上出現圓形 ▶；第 2 集 Jellyfin 沒有，不出現按鈕](docs/img/zh-TW/episodes.png)
 
 - **提示**：播放時右下角跳出跟 embyToLocalPlayer 同樣式的卡片（影集名＋集數集名，或片名＋年份）；Jellyfin 登入失效、本機程式沒開、連不到 Jellyfin 時也會告訴你原因。
 
-![播放卡片](docs/img/playcard.png)
+![播放卡片](docs/img/zh-TW/playcard.png)
 
 ## 安裝
 

@@ -13,5 +13,6 @@
 - Jellyfin API 金鑰不屬於任何使用者：用它走 `/Sessions/Playing(/Stopped)` 回報進度會回 204 但不記到使用者（2026-12-08 實測，含登入權杖對照組）。
 - 播放成功提示照 embyToLocalPlayer `playNotifiy()` 樣式（使用者要求，標題粗體照抄）；錯誤類提示維持 Seerr 風格。
 - 通則（啟動範圍、跨來源、測試盲區）見知識庫 33_Userscript開發通則。
-- 狀態（2026-12-08）：v0.1.3，Chrome、Firefox 使用者實測可用。待辦：無。實際播放後進度回寫 Jellyfin 尚未特別驗證。
-- README 雙語（README.md 英文、README.zh-TW.md 中文）；截圖用 `python3 tests/screenshots.py` 重拍（假 Seerr 頁＋仿 Seerr 配色）。
+- 狀態（2026-12-08）：v0.2.0 加中英文介面（跟 `<html lang>`，zh 以外一律英文）；v0.1.3 Chrome、Firefox 使用者實測可用，v0.2.0 尚未實機。待辦：無。實際播放後進度回寫 Jellyfin 尚未特別驗證。
+- README 雙語（README.md 英文、README.zh-TW.md 中文）；截圖用 `python3 tests/screenshots.py` 重拍（假 Seerr 頁＋仿 Seerr 配色），中英各一套在 docs/img/zh-TW、docs/img/en，英文 README 的截圖要全英文。截圖不能出現任何真實劇名、集名、日期（使用者要求），季標題的可觀看集數要跟畫面上有按鈕的集數對得上。
+- 季標題是「季名＋N 集可觀看」兩段文字串在一起，英文會成「Season 12 Episodes」，季數只讀第一個含數字的文字節點。

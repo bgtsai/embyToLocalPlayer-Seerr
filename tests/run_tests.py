@@ -73,10 +73,10 @@ def header_check():
     check('標頭沒有 @match（@match 不支援埠號）', '@match' not in head)
     pats = [re.compile(m.group(1)) for m in re.finditer(r'@include\s+/(.+)/\s*$', head, re.M)]
     hit = lambda u: any(p.search(u) for p in pats)
-    for u, want in [('http://192.168.1.118:5055/tv/62560', True), ('https://seerr.local:5055/movie/1', True),
-                    ('http://192.168.1.118:8096/web/index.html#/details?id=x', True), ('http://192.168.1.118:8096/web/', True),
-                    ('http://192.168.1.118:8096/Items/x', False), ('http://192.168.1.118/web/', False),
-                    ('https://example.com/web/index.html', False), ('http://192.168.1.118:15055/', False)]:
+    for u, want in [('http://192.168.0.10:5055/tv/2002', True), ('https://seerr.local:5055/movie/1', True),
+                    ('http://192.168.0.10:8096/web/index.html#/details?id=x', True), ('http://192.168.0.10:8096/web/', True),
+                    ('http://192.168.0.10:8096/Items/x', False), ('http://192.168.0.10/web/', False),
+                    ('https://example.com/web/index.html', False), ('http://192.168.0.10:15055/', False)]:
         check(f'啟動範圍 {u} → {"啟動" if want else "不啟動"}', hit(u) == want)
 
 def main():
@@ -89,7 +89,7 @@ def main():
         ctx.expose_function('__gmset', lambda k, v: STORE.__setitem__(k, v))
 
         print('① 沒開過 Jellyfin 就在 Seerr 按播放 → 登入失效提示')
-        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/movie/1137888'); inject(pg)
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/movie/1001'); inject(pg)
         pg.wait_for_selector('a.etlps-play')
         pg.click('a.etlps-play')
         t = toast_text(pg, 'auth'); check('提示「Jellyfin 登入已失效」', t and '登入已失效' in t, t)
@@ -111,7 +111,7 @@ def main():
         pg.close()
 
         print('③ 電影頁：頁首按鈕、選單、播放')
-        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/movie/1137888'); inject(pg)
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/movie/1001'); inject(pg)
         pg.wait_for_selector('a.etlps-play')
         after = pg.evaluate("getComputedStyle(document.querySelector('a.etlps-play'),'::after').content")
         check('主動作文字換成「播放」', after == '"播放"', after)
@@ -143,7 +143,7 @@ def main():
             check('playbackData 有 MediaSources 與 PlaySessionId', d['playbackData']['MediaSources'] and d['playbackData']['PlaySessionId'] == 'PS1')
             check('mainEpInfo 有 Path', d['extraData']['mainEpInfo'].get('Path'))
             check('mountDiskEnable 帶過去', d['mountDiskEnable'] == 'false')
-        t = toast_text(pg, 'ok'); check('播放卡片：片名＋年份', t and '搶救聖誕劫' in t and '2024' in t, t)
+        t = toast_text(pg, 'ok'); check('播放卡片：片名＋年份', t and '範例電影' in t and '2024' in t, t)
         bg = pg.evaluate("getComputedStyle(document.querySelector('.etlps-playcard')).backgroundImage")
         check('播放卡片是原作者的漸層', 'linear-gradient' in bg and 'rgb(2, 150, 190)' in bg, bg)
         check('Jellyfin 允許跨來源時不經過 Tampermonkey 請求', FLAGS['gm_jf_calls'] == 0, FLAGS['gm_jf_calls'])
@@ -176,7 +176,7 @@ def main():
         pg.close()
 
         print('⑤ 影集頁：頁首提示、逐集按鈕')
-        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/2002'); inject(pg)
         pg.wait_for_selector('.etlps-tag')
         tags = pg.eval_on_selector_all('.etlps-tag', 'els => els.map(e => e.closest("div.flex-1").querySelector("h3").textContent)')
         check('第 1 季兩集都有小標籤', len(tags) == 2, tags)
@@ -187,20 +187,20 @@ def main():
         check('滑鼠移到縮圖上 ▶ 出現', pg.evaluate("getComputedStyle(document.querySelector('.etlps-ov')).opacity") == '1')
         pg.click('button.sbtn[data-s="2"]'); pg.wait_for_timeout(1000*1.2)
         h = pg.eval_on_selector_all('h3', 'els => els.map(e => [e.textContent, !!e.parentElement.querySelector(".etlps-tag")])')
-        check('第 2 季：Jellyfin 有的 S02E01 有按鈕、沒有的 S02E02 沒有', ['1 - 2.0_面具之下第一部.tc', True] in h and ['2 - 2.1_面具之下第二部.tc', False] in h, h)
+        check('第 2 季：Jellyfin 有的 S02E01 有按鈕、沒有的 S02E02 沒有', ['1 - 二季一集', True] in h and ['2 - 二季二集', False] in h, h)
         pg.mouse.move(5, 5); pg.hover('a.etlps-play'); 
         try: pg.wait_for_selector('.etlps-tip', timeout=3000); tip = pg.inner_text('.etlps-tip')
         except Exception: tip = None
-        check('頁首提示「S01E02＋Seerr 的中文集名」', tip and 'S01E02' in tip and '1.1_一與零.mpeg' in tip, tip)
+        check('頁首提示「S01E02＋Seerr 的中文集名」', tip and 'S01E02' in tip and '一季二集' in tip, tip)
         if A.shots: pg.screenshot(path=os.path.join(A.shots, 'tv.png'), full_page=True)
         pg.mouse.move(5, 5)
         check('滑鼠離開提示消失', pg.query_selector('.etlps-tip') is None)
         n = len(F.STATE['local_posts']); pg.click('a.etlps-play'); d = last_post(pg, n)
         check('頁首播放播「接著看」那一集 E12、附同季清單', d and d['extraData']['mainEpInfo']['Id'] == 'E12' and len(d['extraData']['episodesInfo']) == 2, d and d['extraData']['mainEpInfo'].get('Id'))
-        t = toast_text(pg, 'ok'); check('播放卡片：影集名＋S01E02 中文集名', t and '駭客軍團' in t and 'S01E02 1.1_一與零.mpeg' in t, t)
-        n = len(F.STATE['local_posts']); pg.click('div.flex-1:has(h3:text-matches("^1 - 1[.]0")) .etlps-tag'); d = last_post(pg, n)
+        t = toast_text(pg, 'ok'); check('播放卡片：影集名＋S01E02 中文集名', t and '範例影集' in t and 'S01E02 一季二集' in t, t)
+        n = len(F.STATE['local_posts']); pg.click('div.flex-1:has(h3:text-matches("^1 - 一季一集")) .etlps-tag'); d = last_post(pg, n)
         check('小標籤播第 1 集 E11', d and d['extraData']['mainEpInfo']['Id'] == 'E11')
-        n = len(F.STATE['local_posts']); pg.click('div.flex-col:has(h3:text-matches("^2 - 1[.]1")) > .etlps-thumb .etlps-ov', force=True); d = last_post(pg, n)
+        n = len(F.STATE['local_posts']); pg.click('div.flex-col:has(h3:text-matches("^2 - 一季二集")) > .etlps-thumb .etlps-ov', force=True); d = last_post(pg, n)
         check('縮圖 ▶ 播第 2 集 E12', d and d['extraData']['mainEpInfo']['Id'] == 'E12')
         print('   全部看完 → 從 S01E01 開始')
         F.STATE['nextup'] = None; pg.evaluate('1')
@@ -214,7 +214,7 @@ def main():
 
         print('⑥ 連不到 Jellyfin：明講原因、同一頁只跳一次')
         FLAGS['jf_down'] = True; F.STATE['cors'] = False  # fetch 被 CORS 擋 → 退回 Tampermonkey 請求 → 也被擋
-        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/2002'); inject(pg)
         t = toast_text(pg, 'jferr')
         check('提示「無法向 Jellyfin 取得集數」＋原因', t and '無法向 Jellyfin 取得集數' in t and 'not permitted' in t, t)
         pg.click('.etlps-toast[data-kind="jferr"] .etlps-x')
@@ -227,13 +227,24 @@ def main():
 
         print('⑦ Jellyfin 不允許跨來源 → 退回 Tampermonkey 請求照樣能播')
         n0 = FLAGS['gm_jf_calls']
-        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/2002'); inject(pg)
         pg.wait_for_selector('.etlps-tag')
         check('逐集按鈕照樣出現', pg.eval_on_selector_all('.etlps-tag', 'e => e.length') >= 2)
         check('有走 Tampermonkey 請求', FLAGS['gm_jf_calls'] > n0)
         n = len(F.STATE['local_posts']); pg.click('a.etlps-play'); d = last_post(pg, n)
         check('照樣送到本機程式', d and d['extraData']['mainEpInfo']['Id'] == 'E12')
         F.STATE['cors'] = True
+        pg.close()
+
+        print('⑧ 英文 Seerr：季名「Season 1」＋「2 Episodes」串在一起不能被讀成第 12 季；按鈕文字是英文')
+        F.LANG, F.SEASON = 'en', '<span>Season {n}</span><span class="cnt">{c} Episode{s} Available</span>'
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/2002'); inject(pg)
+        for _ in range(30):
+            if pg.query_selector('.etlps-tag'): break
+            pg.wait_for_timeout(200)
+        check('英文頁：第 1 季兩集都有小標籤', len(pg.query_selector_all('.etlps-tag')) == 2)
+        tag = pg.query_selector('.etlps-tag'); check('英文頁：小標籤寫 Play', tag and tag.inner_text().strip() == 'Play', tag and tag.inner_text())
+        F.LANG, F.SEASON = 'zh-TW', '<span>第 {n} 季</span><span class="cnt">{c} 集可觀看</span>'
         pg.close(); br.close()
     print(f'\n通過 {PASSES}，失敗 {len(FAILS)}'); 
     for f in FAILS: print('  ✗', f)
