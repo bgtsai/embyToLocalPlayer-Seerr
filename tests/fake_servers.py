@@ -4,7 +4,7 @@ import json, threading, time, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-STATE = {'local_status': 200, 'token': 'TOK', 'nextup': 'E12', 'delay': 0.0, 'local_posts': [], 'jf_auth_seen': []}
+STATE = {'cors': True, 'local_status': 200, 'token': 'TOK', 'nextup': 'E12', 'delay': 0.0, 'local_posts': [], 'jf_auth_seen': []}
 
 EPISODES = [  # Jellyfin 裡有的集：S02E02 刻意沒有
     {'Id': 'E11', 'Name': 'eps1.0_hellofriend.mov', 'ParentIndexNumber': 1, 'IndexNumber': 1, 'SeasonId': 'S1', 'SeriesId': 'SR1'},
@@ -17,9 +17,9 @@ def item(i):
     base = {'Path': f'/media/{i}.mkv', 'UserData': {'PlaybackPositionTicks': 12345, 'Played': False},
             'MediaSources': [{'Id': 'MS' + i, 'Path': f'/media/{i}.mkv'}]}
     if i == 'MV1':
-        return {**base, 'Id': 'MV1', 'Name': '搶救聖誕劫', 'Type': 'Movie'}
+        return {**base, 'Id': 'MV1', 'Name': '搶救聖誕劫', 'Type': 'Movie', 'ProductionYear': 2024}
     ep = next(e for e in EPISODES if e['Id'] == i)
-    return {**base, **ep, 'Type': 'Episode'}
+    return {**base, **ep, 'Type': 'Episode', 'SeriesName': '駭客軍團'}
 
 SPLIT = '''<div class="media-actions">
  <button class="inline-flex items-center justify-center border font-medium rounded-md">★</button>
@@ -65,7 +65,10 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ctype='application/json'):
         b = body.encode() if isinstance(body, str) else body
-        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        self.send_response(code); self.send_header('Content-Type', ctype)
+        if STATE['cors'] and self.server.server_address[1] == 8096:  # 真的 Jellyfin 允許跨來源（2026-12-08 實測）
+            self.send_header('Access-Control-Allow-Origin', '*'); self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type'); self.send_header('Access-Control-Allow-Methods', 'GET, POST')
+        self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def body(self):
         n = int(self.headers.get('Content-Length') or 0); return json.loads(self.rfile.read(n) or b'null') if n else None
     def route(self, method):
@@ -98,6 +101,7 @@ class H(BaseHTTPRequestHandler):
         if p == '/Shows/NextUp':
             return self.send(200, json.dumps({'Items': [item(STATE['nextup'])] if STATE['nextup'] else []}))
         return self.send(404, '{}')
+    def do_OPTIONS(self): self.send(204, '')
     def do_GET(self): self.route('GET')
     def do_POST(self): self.route('POST')
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         embyToLocalPlayer-Seerr
 // @namespace    https://github.com/bgtsai/embyToLocalPlayer-Seerr
-// @version      0.1.2
+// @version      0.1.3
 // @description  在 Seerr 頁面直接用本機播放器播放 Jellyfin 影片（需要 embyToLocalPlayer 的本機程式）
 // @author       bgtsai
 // @homepageURL  https://github.com/bgtsai/embyToLocalPlayer-Seerr
@@ -38,7 +38,6 @@
   const LOCAL_SERVER_URL = 'http://127.0.0.1:58000/embyToLocalPlayer/';
   const STORE_KEY = 'etlps:servers';           // { [serverId]: creds }
   const LOCAL_TIMEOUT_MS = 5000;                // 本機程式沒開時多久判定沒回應
-  const SUCCESS_TOAST_MS = 4000;                // 成功提示自動消失
   const TOOLTIP_DELAY_MS = 500;                 // 滑鼠停留多久才顯示集數（03 號 hover-intent）
   const SCAN_THROTTLE_MS = 400;                 // 整頁監看用節流，不用防手震（22 號第 ③ 節）
   const NEXTUP_CACHE_MS = 30000;
@@ -119,7 +118,28 @@
     // 本機程式用「,」與「=」切這串，值裡不能有這兩個字元（data_parser.py 的 jellyfin_auth）。
     return `MediaBrowser Client="${clean(c.appName)}", Device="${clean(c.deviceName)}", DeviceId="${clean(c.deviceId)}", Version="${clean(c.appVersion)}", Token="${clean(c.token)}"`;
   }
-  const jf = (c, path, opts = {}) => gmJson({ ...opts, url: c.base + path, headers: { Authorization: authHeader(c) } });
+  // 先用一般 fetch：Jellyfin 伺服器本身允許跨來源（2026-12-08 在使用者的 Seerr 頁實測），不經過 Tampermonkey
+  // 的跨來源請求，就不需要使用者授權。Firefox 版 Tampermonkey 遇到 @connect * 不跳詢問、直接擋（v0.1.2 實機），
+  // 所以 GM_xmlhttpRequest 只當備援：fetch 本身丟例外（CORS 被擋、連不上）才改用它。
+  async function jf(c, path, opts = {}) {
+    const url = c.base + path;
+    const headers = { Authorization: authHeader(c) };
+    let r;
+    try {
+      r = await fetch(url, {
+        method: opts.method || 'GET', credentials: 'omit',
+        headers: opts.body !== undefined ? { ...headers, 'Content-Type': 'application/json' } : headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (e) {
+      log('fetch 失敗，改用 Tampermonkey 請求', String(e));
+      return gmJson({ ...opts, url, headers });
+    }
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('auth'), { kind: 'auth' });
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { kind: 'http', status: r.status });
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
+  }
 
   function pickCreds(media) {
     const servers = loadServers();
@@ -226,6 +246,14 @@
       a.etlps-play::after{content:"播放"}
       a.etlps-play.etlps-busy::before{-webkit-mask:none;mask:none;background:none;box-sizing:border-box;border:2px solid #6b7280;border-top-color:#fff;border-radius:50%;animation:etlps-spin .8s linear infinite}
       @keyframes etlps-spin{to{transform:rotate(360deg)}}
+      @keyframes etlps-in{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}
+      @keyframes etlps-outk{from{transform:translateX(0);opacity:1}to{transform:translateX(400px);opacity:0}}
+      @keyframes etlps-pulse{0%,100%{opacity:1}50%{opacity:.6}}
+      .etlps-playcard{position:fixed;bottom:30px;right:30px;z-index:999999;background:linear-gradient(135deg,#0296beff 0%,#008a51ff 100%);border-radius:12px;padding:20px 25px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;align-items:center;gap:15px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;animation:etlps-in .5s ease-out}
+      .etlps-playcard.etlps-out{animation:etlps-outk .5s ease-in forwards}
+      .etlps-playcard-ico{animation:etlps-pulse 1.5s ease-in-out infinite;flex-shrink:0}
+      .etlps-pc-t{font-weight:600;font-size:16px}
+      .etlps-pc-s{font-size:13px;opacity:.9}
       .etlps-menuitem{cursor:pointer;display:flex!important;align-items:center;gap:8px}
       .etlps-tag{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:9999px;background:#4f46e5;color:#fff;font-size:12px;line-height:20px;cursor:pointer;border:0;font-family:inherit;white-space:nowrap}
       .etlps-tag:hover{background:#6366f1}
@@ -294,6 +322,25 @@
     toast({ kind: 'jferr', title: '無法向 Jellyfin 取得集數', sub, closable: true });
   }
 
+  // 播放成功提示：照 embyToLocalPlayer 的 playNotifiy()（漸層卡片、閃動的 ▶、右下滑入、3 秒後滑出），使用者要求同樣式。
+  const PLAYCARD_MS = 3000;
+  const PLAYCARD_ANIM_MS = 500;
+  function playCard(title, sub) {
+    document.querySelectorAll('.etlps-playcard').forEach((n) => n.remove());
+    const n = document.createElement('div');
+    n.className = 'etlps-playcard'; n.dataset.kind = 'ok'; n.setAttribute('role', 'status');
+    n.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" class="etlps-playcard-ico"><circle cx="12" cy="12" r="10" stroke="white" stroke-width="2" fill="none" opacity="0.3"/><path d="M9 8L17 12L9 16V8Z" fill="white"/></svg>';
+    const box = document.createElement('div');
+    const t = document.createElement('div'); t.className = 'etlps-pc-t'; t.textContent = title;
+    const s = document.createElement('div'); s.className = 'etlps-pc-s'; s.textContent = sub;
+    box.append(t, s); n.appendChild(box);
+    document.body.appendChild(n);
+    setTimeout(() => {
+      n.classList.add('etlps-out');
+      setTimeout(() => n.remove(), PLAYCARD_ANIM_MS);
+    }, PLAYCARD_MS);
+  }
+
   const epLabel = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
 
   // 播放：每次按下當場重抓頁面與資料，不用建立按鈕當下記住的值（04 號第 ⑦ 節）。
@@ -320,11 +367,14 @@
         toast({ kind: 'local', title: '本機播放程式沒有回應', sub: '請確認 embyToLocalPlayer 已經開著', closable: true });
         return;
       }
+      // 標題與副標照 embyToLocalPlayer：標題＝影集名或片名，副標＝集名（我們加上 SxxExx、用 Seerr 的集名）或年份。
       const m = payload.extraData.mainEpInfo;
-      const sub = m.Type === 'Episode'
+      const isEp = m.Type === 'Episode';
+      const title = (isEp ? m.SeriesName : m.Name) || label || '正在播放';
+      const sub = isEp
         ? `${epLabel(m.ParentIndexNumber, m.IndexNumber)} ${await seerrEpisodeName(info.tmdbId, m.ParentIndexNumber, m.IndexNumber) || m.Name || ''}`.trim()
-        : (label || m.Name || '');
-      toast({ kind: 'ok', title: '已交給本機播放器', sub, autoMs: SUCCESS_TOAST_MS });
+        : String(m.ProductionYear || '');
+      playCard(title, sub);
     } catch (e) {
       if (e.kind === 'auth' && creds) {
         markInvalid(creds);

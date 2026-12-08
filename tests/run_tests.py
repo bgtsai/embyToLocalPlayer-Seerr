@@ -10,7 +10,7 @@ ap = argparse.ArgumentParser(); ap.add_argument('--script', default=os.path.join
 ap.add_argument('--browser', default='chromium'); ap.add_argument('--shots', default='')
 A = ap.parse_args()
 SRC = open(A.script, encoding='utf-8').read()
-STORE = {}; FLAGS = {'local_down': False, 'jf_down': False}
+STORE = {}; FLAGS = {'local_down': False, 'jf_down': False, 'gm_jf_calls': 0}
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 FAILS = []; PASSES = 0
 def check(name, cond, detail=''):
@@ -20,6 +20,7 @@ def check(name, cond, detail=''):
 
 def gmx(req):
     if FLAGS['local_down'] and ':58000' in req['url']: return {'error': 'network'}
+    if ':8096' in req['url']: FLAGS['gm_jf_calls'] += 1
     if FLAGS['jf_down'] and ':8096' in req['url']: return {'error': 'Refused to connect to "127.0.0.1": URL is not permitted'}
     r = urllib.request.Request(req['url'], method=req.get('method', 'GET'), headers=req.get('headers') or {},
                                data=req['data'].encode() if req.get('data') is not None else None)
@@ -57,6 +58,9 @@ def last_post(pg, n_before):
     return None
 
 def toast_text(pg, kind):
+    if kind == 'ok':  # 播放成功是原作者樣式的卡片
+        try: pg.wait_for_selector('.etlps-playcard', timeout=4000); return pg.inner_text('.etlps-playcard')
+        except Exception: return None
     try:
         pg.wait_for_selector(f'.etlps-toast[data-kind="{kind}"]', timeout=4000)
         return pg.inner_text(f'.etlps-toast[data-kind="{kind}"]')
@@ -139,7 +143,12 @@ def main():
             check('playbackData 有 MediaSources 與 PlaySessionId', d['playbackData']['MediaSources'] and d['playbackData']['PlaySessionId'] == 'PS1')
             check('mainEpInfo 有 Path', d['extraData']['mainEpInfo'].get('Path'))
             check('mountDiskEnable 帶過去', d['mountDiskEnable'] == 'false')
-        t = toast_text(pg, 'ok'); check('成功提示「已交給本機播放器」＋片名', t and '已交給本機播放器' in t and '搶救聖誕劫' in t, t)
+        t = toast_text(pg, 'ok'); check('播放卡片：片名＋年份', t and '搶救聖誕劫' in t and '2024' in t, t)
+        bg = pg.evaluate("getComputedStyle(document.querySelector('.etlps-playcard')).backgroundImage")
+        check('播放卡片是原作者的漸層', 'linear-gradient' in bg and 'rgb(2, 150, 190)' in bg, bg)
+        check('Jellyfin 允許跨來源時不經過 Tampermonkey 請求', FLAGS['gm_jf_calls'] == 0, FLAGS['gm_jf_calls'])
+        pg.wait_for_timeout(3800)
+        check('播放卡片約 3.5 秒後消失', pg.query_selector('.etlps-playcard') is None)
         check('按完按鈕不再轉圈', not pg.evaluate("document.querySelector('a.etlps-play').classList.contains('etlps-busy')"))
         if A.shots: pg.screenshot(path=os.path.join(A.shots, 'toast_ok.png'))
         print('   本機程式沒開')
@@ -188,7 +197,7 @@ def main():
         check('滑鼠離開提示消失', pg.query_selector('.etlps-tip') is None)
         n = len(F.STATE['local_posts']); pg.click('a.etlps-play'); d = last_post(pg, n)
         check('頁首播放播「接著看」那一集 E12、附同季清單', d and d['extraData']['mainEpInfo']['Id'] == 'E12' and len(d['extraData']['episodesInfo']) == 2, d and d['extraData']['mainEpInfo'].get('Id'))
-        t = toast_text(pg, 'ok'); check('成功提示寫 S01E02 中文集名', t and 'S01E02 1.1_一與零.mpeg' in t, t)
+        t = toast_text(pg, 'ok'); check('播放卡片：影集名＋S01E02 中文集名', t and '駭客軍團' in t and 'S01E02 1.1_一與零.mpeg' in t, t)
         n = len(F.STATE['local_posts']); pg.click('div.flex-1:has(h3:text-matches("^1 - 1[.]0")) .etlps-tag'); d = last_post(pg, n)
         check('小標籤播第 1 集 E11', d and d['extraData']['mainEpInfo']['Id'] == 'E11')
         n = len(F.STATE['local_posts']); pg.click('div.flex-col:has(h3:text-matches("^2 - 1[.]1")) > .etlps-thumb .etlps-ov', force=True); d = last_post(pg, n)
@@ -204,7 +213,7 @@ def main():
         pg.close()
 
         print('⑥ 連不到 Jellyfin：明講原因、同一頁只跳一次')
-        FLAGS['jf_down'] = True
+        FLAGS['jf_down'] = True; F.STATE['cors'] = False  # fetch 被 CORS 擋 → 退回 Tampermonkey 請求 → 也被擋
         pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
         t = toast_text(pg, 'jferr')
         check('提示「無法向 Jellyfin 取得集數」＋原因', t and '無法向 Jellyfin 取得集數' in t and 'not permitted' in t, t)
@@ -214,6 +223,17 @@ def main():
         errs = pg.evaluate('window.__etlps.errors()')
         check('錯誤記在 __etlps.errors（不含權杖）', errs and errs[0]['kind'] == 'network' and 'TOK' not in json.dumps(errs), errs)
         FLAGS['jf_down'] = False
+        pg.close()
+
+        print('⑦ Jellyfin 不允許跨來源 → 退回 Tampermonkey 請求照樣能播')
+        n0 = FLAGS['gm_jf_calls']
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
+        pg.wait_for_selector('.etlps-tag')
+        check('逐集按鈕照樣出現', pg.eval_on_selector_all('.etlps-tag', 'e => e.length') >= 2)
+        check('有走 Tampermonkey 請求', FLAGS['gm_jf_calls'] > n0)
+        n = len(F.STATE['local_posts']); pg.click('a.etlps-play'); d = last_post(pg, n)
+        check('照樣送到本機程式', d and d['extraData']['mainEpInfo']['Id'] == 'E12')
+        F.STATE['cors'] = True
         pg.close(); br.close()
     print(f'\n通過 {PASSES}，失敗 {len(FAILS)}'); 
     for f in FAILS: print('  ✗', f)

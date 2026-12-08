@@ -9,14 +9,14 @@
 - **電影頁、影集頁頁首**：原本的「Play on Jellyfin」換成「▶ 播放」；「開啟 Jellyfin」移到旁邊箭頭打開的選單第一項（原本的「觀看預告片」還在）。
 - **影集頁頁首的播放**：播 Jellyfin「接著看」的那一集；滑鼠停在按鈕上會顯示是哪一集（例如「S02E05 2.3_邏輯炸彈.hc」，集名跟 Seerr 頁面一致）。全部看完時從第 1 季第 1 集開始。
 - **逐集清單**：每一集的日期旁邊有「▶ 播放」小標籤（觸控也點得到）；滑鼠移到縮圖上，縮圖中間會出現圓形 ▶。Jellyfin 裡沒有的集數不會出現按鈕。
-- **提示**：右下角顯示「已交給本機播放器」；Jellyfin 登入失效或本機程式沒開時也會告訴你。
+- **提示**：播放時右下角跳出跟 embyToLocalPlayer 同樣式的卡片（影集名＋集數集名，或片名＋年份）；Jellyfin 登入失效、本機程式沒開、連不到 Jellyfin 時也會告訴你原因。
 
 ## 安裝
 
 1. 瀏覽器裝 [Tampermonkey](https://www.tampermonkey.net/)。
 2. 點這裡安裝腳本：[embyToLocalPlayer-Seerr.user.js](https://raw.githubusercontent.com/bgtsai/embyToLocalPlayer-Seerr/main/embyToLocalPlayer-Seerr.user.js)
 3. **打開一次你的 Jellyfin 網頁並登入**。腳本會在 Jellyfin 頁面把登入資料存起來給 Seerr 用（Seerr 的網頁讀不到 Jellyfin 的登入狀態）。
-4. 回到 Seerr 按「▶ 播放」。第一次播放時 Tampermonkey 會問能不能連到 Jellyfin 伺服器，選「總是允許」。
+4. 回到 Seerr 按「▶ 播放」。
 
 > [!IMPORTANT]
 > 腳本只在兩個埠上啟動：**5055**（Seerr 的預設埠）與 **8096 的 /web/**（Jellyfin 網頁的預設埠，存登入資料用）。如果你的 Seerr 或 Jellyfin 用網域或其他埠（例如 `https://seerr.example.com`），到 Tampermonkey → 這支腳本 →「設定」→「使用者包括（User includes）」加上你的網址（例如 `https://seerr.example.com/*`）。
@@ -26,7 +26,7 @@
 ## 怎麼運作
 
 1. 在 Jellyfin 網頁上：讀目前登入的權杖、使用者、裝置代號，存進 Tampermonkey 的儲存空間。
-2. 在 Seerr 網頁上：用 Seerr 自己的 API 查這部影片在 Jellyfin 的代號（`jellyfinMediaId`），向 Jellyfin 取播放資料，照 embyToLocalPlayer 腳本的格式送到本機程式（`http://127.0.0.1:58000/embyToLocalPlayer/`）。
+2. 在 Seerr 網頁上：用 Seerr 自己的 API 查這部影片在 Jellyfin 的代號（`jellyfinMediaId`），向 Jellyfin 取播放資料（直接用網頁的 fetch，Jellyfin 本身允許跨來源，所以不需要 Tampermonkey 的跨來源授權；不行時才改用 Tampermonkey 的請求），照 embyToLocalPlayer 腳本的格式送到本機程式（`http://127.0.0.1:58000/embyToLocalPlayer/`）。
 3. 播完的進度由本機程式回報給 Jellyfin，跟在 Jellyfin 網頁裡播放一樣。
 
 用的是你在 Jellyfin 登入的權杖，所以播放進度、已看標記會記在你的帳號下。**不使用 Jellyfin 的 API 金鑰**：實測 API 金鑰不屬於任何使用者，本機程式用它回報進度時，進度不會記到你的帳號。
