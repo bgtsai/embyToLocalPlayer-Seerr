@@ -7,3 +7,10 @@
 - 送給本機程式的欄位照 embyToLocalPlayer `data_parser.py parse_received_data_emby()` 實際讀的；Jellyfin 的 playbackUrl 不能含 `/emby/`；Authorization 值裡不能有「,」「=」。
 - 定案（使用者）：只用 Jellyfin 頁面存下的登入權杖，失效時提示回 Jellyfin 重新登入；不用 API 金鑰（不記進度）、不存帳密。影集頁首播「接著看」，全部看完從 S01E01。
 - 介面 mockup：claude.ai artifact「Seerr 本機播放 mockup」v2。
+- 向 Jellyfin 的請求先用一般 fetch（Jellyfin 允許跨來源，實測），fetch 丟例外才退回 GM_xmlhttpRequest；Firefox 的 Tampermonkey 遇到 `@connect *` 不跳授權、直接擋（v0.1.2 實機）。本機程式 127.0.0.1:58000 用 GM（`@connect 127.0.0.1` 明寫，不跳詢問）。
+- Jellyfin 頁面剛載入幾秒 `ApiClient._loggedIn` 為 false、`accessToken()` 回 null，存權杖要定時重試。
+- embyToLocalPlayer 腳本會改寫 Jellyfin 頁面的 fetch：網址含 `/Playing/Stopped` 的請求直接丟掉（回 undefined）；在 Jellyfin 頁測 Sessions API 要用隱藏 iframe 的乾淨 fetch。
+- Jellyfin API 金鑰不屬於任何使用者：用它走 `/Sessions/Playing(/Stopped)` 回報進度會回 204 但不記到使用者（2026-12-08 實測，含登入權杖對照組）。
+- 播放成功提示照 embyToLocalPlayer `playNotifiy()` 樣式（使用者要求，標題粗體照抄）；錯誤類提示維持 Seerr 風格。
+- 通則（啟動範圍、跨來源、測試盲區）見知識庫 33_Userscript開發通則。
+- 狀態（2026-12-08）：v0.1.3，Chrome、Firefox 使用者實測可用。待辦：無。實際播放後進度回寫 Jellyfin 尚未特別驗證。
