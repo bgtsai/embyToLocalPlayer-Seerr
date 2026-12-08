@@ -17,6 +17,8 @@ MUTANTS = [
   ('本機程式失敗也當成功', "if (r.status >= 400) throw", "if (false) throw"),
   ('啟動範圍改回 @match 埠號', "// @include      /^https?:\\/\\/[^\\/]+:5055\\//", "// @match        *://*:5055/*"),
   ('Seerr 埠號比對不錨定開頭（15055 也會中）', "[^\\/]+:5055", "[^\\/]*5055"),
+  ('逐集清單查詢失敗不提示', "else reportJfError('episodes', e);", ";"),
+  ('同一頁重複跳提示', "if (jfErrPath === location.pathname) return;", ""),
 ]
 browser = sys.argv[sys.argv.index('--browser') + 1] if '--browser' in sys.argv else 'chromium'
 src = open(SRC, encoding='utf-8').read(); bad = 0

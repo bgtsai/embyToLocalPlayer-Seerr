@@ -10,7 +10,7 @@ ap = argparse.ArgumentParser(); ap.add_argument('--script', default=os.path.join
 ap.add_argument('--browser', default='chromium'); ap.add_argument('--shots', default='')
 A = ap.parse_args()
 SRC = open(A.script, encoding='utf-8').read()
-STORE = {}; FLAGS = {'local_down': False}
+STORE = {}; FLAGS = {'local_down': False, 'jf_down': False}
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 FAILS = []; PASSES = 0
 def check(name, cond, detail=''):
@@ -20,6 +20,7 @@ def check(name, cond, detail=''):
 
 def gmx(req):
     if FLAGS['local_down'] and ':58000' in req['url']: return {'error': 'network'}
+    if FLAGS['jf_down'] and ':8096' in req['url']: return {'error': 'Refused to connect to "127.0.0.1": URL is not permitted'}
     r = urllib.request.Request(req['url'], method=req.get('method', 'GET'), headers=req.get('headers') or {},
                                data=req['data'].encode() if req.get('data') is not None else None)
     try:
@@ -200,6 +201,19 @@ def main():
         print('   修飾鍵點擊照原本開連結')
         n = len(F.STATE['local_posts']); pg.click('a.etlps-play', modifiers=['Control']); pg.wait_for_timeout(1000*0.8)
         check('Ctrl＋點擊不攔截', len(F.STATE['local_posts']) == n)
+        pg.close()
+
+        print('⑥ 連不到 Jellyfin：明講原因、同一頁只跳一次')
+        FLAGS['jf_down'] = True
+        pg = new_page(ctx); pg.goto('http://127.0.0.1:5055/tv/62560'); inject(pg)
+        t = toast_text(pg, 'jferr')
+        check('提示「無法向 Jellyfin 取得集數」＋原因', t and '無法向 Jellyfin 取得集數' in t and 'not permitted' in t, t)
+        pg.click('.etlps-toast[data-kind="jferr"] .etlps-x')
+        pg.mouse.move(5, 5); pg.hover('a.etlps-play'); pg.wait_for_timeout(1500)
+        check('關掉後同一頁不再跳出（頁首提示又失敗一次也一樣）', pg.query_selector('.etlps-toast[data-kind="jferr"]') is None)
+        errs = pg.evaluate('window.__etlps.errors()')
+        check('錯誤記在 __etlps.errors（不含權杖）', errs and errs[0]['kind'] == 'network' and 'TOK' not in json.dumps(errs), errs)
+        FLAGS['jf_down'] = False
         pg.close(); br.close()
     print(f'\n通過 {PASSES}，失敗 {len(FAILS)}'); 
     for f in FAILS: print('  ✗', f)

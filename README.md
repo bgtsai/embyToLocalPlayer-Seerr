@@ -39,6 +39,7 @@
 | 本機播放程式沒有回應 | embyToLocalPlayer 的本機程式沒開。 |
 | 播放失敗（HTTP 404） | Seerr 記錄的 Jellyfin 代號已經不存在（例如影片在 Jellyfin 被刪除後重新加入）。在 Seerr 重新同步媒體庫。 |
 | 播放失敗（連不到 Jellyfin 伺服器） | Jellyfin 沒開，或 Tampermonkey 詢問能不能連到 Jellyfin 時選了拒絕。 |
+| 無法向 Jellyfin 取得集數 | 逐集按鈕與頁首提示要向 Jellyfin 查資料，這一步失敗了，提示會寫原因。「Tampermonkey 擋下了跨來源請求」：到 Tampermonkey → 這支腳本 →「設定」，在 XHR 安全性的「使用者網域白名單」加上 Jellyfin 的位址；或重新安裝腳本，出現詢問時按允許。 |
 | 沒有出現「▶ 播放」 | Seerr 不在 5055 埠（見上面的「使用者包括」），或這部影片 Seerr 還沒對應到 Jellyfin（頁首沒有「Play on Jellyfin」時就不會有）。 |
 
 ## 測試

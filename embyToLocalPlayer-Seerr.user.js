@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         embyToLocalPlayer-Seerr
 // @namespace    https://github.com/bgtsai/embyToLocalPlayer-Seerr
-// @version      0.1.1
+// @version      0.1.2
 // @description  在 Seerr 頁面直接用本機播放器播放 Jellyfin 影片（需要 embyToLocalPlayer 的本機程式）
 // @author       bgtsai
 // @homepageURL  https://github.com/bgtsai/embyToLocalPlayer-Seerr
@@ -15,6 +15,7 @@
 // @grant        GM_setValue
 // @grant        unsafeWindow
 // @connect      127.0.0.1
+// @connect      self
 // @connect      *
 // @run-at       document-idle
 // @license      MIT
@@ -41,6 +42,7 @@
   const TOOLTIP_DELAY_MS = 500;                 // 滑鼠停留多久才顯示集數（03 號 hover-intent）
   const SCAN_THROTTLE_MS = 400;                 // 整頁監看用節流，不用防手震（22 號第 ③ 節）
   const NEXTUP_CACHE_MS = 30000;
+  const EPISODE_RETRY_MS = 30000;              // 逐集清單查詢失敗後多久再試
   const log = (...a) => console.log('[etlps]', ...a);
   log(`v${VERSION} 已載入`);
 
@@ -52,7 +54,9 @@
         headers: body !== undefined ? { 'Content-Type': 'application/json', ...headers } : headers,
         data: body !== undefined ? JSON.stringify(body) : undefined,
         onload: (r) => resolve(r),
-        onerror: () => reject(Object.assign(new Error('network'), { kind: 'network' })),
+        // Tampermonkey 擋下跨來源請求（@connect 不允許）時也走 onerror，原因在 r.error 裡
+        onerror: (r) => reject(Object.assign(new Error((r && (r.error || r.statusText)) || 'network'), { kind: 'network' })),
+        onabort: () => reject(Object.assign(new Error('aborted'), { kind: 'network' })),
         ontimeout: () => reject(Object.assign(new Error('timeout'), { kind: 'timeout' })),
       });
     });
@@ -196,6 +200,7 @@
     }
     return seasonNameCache.get(k).then((list) => list.find((e) => e.episodeNumber === ep)?.name || '');
   }
+  const episodeFailAt = new Map();
   const episodeMapCache = new Map(); // seriesId → Promise<Map("s:e" → itemId)>
   function episodeMap(c, seriesId) {
     if (!episodeMapCache.has(seriesId)) {
@@ -255,7 +260,7 @@
     box.querySelectorAll(`.etlps-toast[data-kind="${kind}"]`).forEach((n) => n.remove());
     const t = document.createElement('div');
     t.className = 'etlps-toast'; t.dataset.kind = kind; t.setAttribute('role', 'status');
-    t.innerHTML = ICONS[kind === 'auth' ? 'warn' : kind === 'local' || kind === 'fail' ? 'err' : 'ok'];
+    t.innerHTML = ICONS[kind === 'auth' ? 'warn' : kind === 'local' || kind === 'fail' || kind === 'jferr' ? 'err' : 'ok'];
     const body = document.createElement('div');
     const b = document.createElement('span'); b.className = 'etlps-t'; b.textContent = title; body.appendChild(b);
     if (sub) { const s = document.createElement('span'); s.className = 'etlps-s'; s.textContent = sub; body.appendChild(s); }
@@ -272,6 +277,21 @@
     box.appendChild(t);
     if (autoMs) setTimeout(() => t.remove(), autoMs);
     return t;
+  }
+
+  // 背景查 Jellyfin（逐集按鈕、頁首提示）失敗時：同一頁只跳一次提示，原因寫出來；不默默不出按鈕（v0.1.1 的問題）。
+  const errors = [];
+  let jfErrPath = null;
+  function reportJfError(where, e) {
+    const info = { where, kind: e.kind || 'error', status: e.status || null, msg: String(e.message || e).slice(0, 200), at: new Date().toISOString() };
+    errors.push(info); if (errors.length > 10) errors.shift();
+    log('查 Jellyfin 失敗', info);
+    if (jfErrPath === location.pathname) return;
+    jfErrPath = location.pathname;
+    const sub = e.kind === 'timeout' ? '連線逾時：Jellyfin 伺服器沒有回應'
+      : e.kind === 'http' ? `Jellyfin 回應錯誤（HTTP ${e.status}）`
+      : `連不到 Jellyfin：${info.msg}。可能是 Tampermonkey 擋下了跨來源請求，或伺服器沒開`;
+    toast({ kind: 'jferr', title: '無法向 Jellyfin 取得集數', sub, closable: true });
   }
 
   const epLabel = (s, e) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
@@ -337,7 +357,7 @@
       if (!ep) return null;
       const name = await seerrEpisodeName(info.tmdbId, ep.ParentIndexNumber, ep.IndexNumber);
       return { code: epLabel(ep.ParentIndexNumber, ep.IndexNumber), name: name || ep.Name || '' };
-    })().catch(() => null);
+    })().catch((e) => { if (e.kind !== 'auth') reportJfError('nextUp', e); nextUpCache.delete(info.tmdbId); return null; });
     nextUpCache.set(info.tmdbId, { at: Date.now(), p });
     return p;
   }
@@ -418,8 +438,14 @@
     if (!media?.jfId) return;
     const { creds } = pickCreds(media);
     if (!creds || creds.invalid) return; // 沒有登入資料就不知道 Jellyfin 有哪幾集，不放鈕
+    // 失敗後 30 秒內不重試：每次 DOM 變動都會掃描，不擋的話連不上時會一直重送請求。
+    if (Date.now() - (episodeFailAt.get(media.jfId) || 0) < EPISODE_RETRY_MS) return;
     let map;
-    try { map = await episodeMap(creds, media.jfId); } catch (e) { if (e.kind === 'auth') markInvalid(creds); return; }
+    try { map = await episodeMap(creds, media.jfId); } catch (e) {
+      episodeFailAt.set(media.jfId, Date.now());
+      if (e.kind === 'auth') markInvalid(creds); else reportJfError('episodes', e);
+      return;
+    }
     if (pageInfo()?.tmdbId !== info.tmdbId) return;
     document.querySelectorAll('h3').forEach((h3) => {
       const m = h3.textContent.match(/^\s*(\d+)\s*-\s/);
@@ -502,5 +528,5 @@
     else if (isJellyfinPage()) initJellyfin();
   } catch (e) { log('初始化失敗', e); }
 
-  PAGE.__etlps = { version: VERSION, servers: () => Object.keys(loadServers()) }; // 給除錯讀，不含權杖
+  PAGE.__etlps = { version: VERSION, servers: () => Object.keys(loadServers()), errors: () => errors.slice() }; // 給除錯讀，不含權杖
 })();
