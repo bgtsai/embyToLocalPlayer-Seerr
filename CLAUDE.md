@@ -14,3 +14,4 @@
 - 播放成功提示照 embyToLocalPlayer `playNotifiy()` 樣式（使用者要求，標題粗體照抄）；錯誤類提示維持 Seerr 風格。
 - 通則（啟動範圍、跨來源、測試盲區）見知識庫 33_Userscript開發通則。
 - 狀態（2026-12-08）：v0.1.3，Chrome、Firefox 使用者實測可用。待辦：無。實際播放後進度回寫 Jellyfin 尚未特別驗證。
+- README 雙語（README.md 英文、README.zh-TW.md 中文）；截圖用 `python3 tests/screenshots.py` 重拍（假 Seerr 頁＋仿 Seerr 配色）。

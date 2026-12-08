@@ -239,4 +239,5 @@ def main():
     for f in FAILS: print('  ✗', f)
     sys.exit(1 if FAILS else 0)
 
-main()
+if __name__ == "__main__":
+    main()

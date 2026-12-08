@@ -1,57 +1,68 @@
+[切換中文](README.zh-TW.md)
+
 # embyToLocalPlayer-Seerr
 
-在 [Seerr](https://github.com/seerr-team/seerr)（Jellyseerr）的影片頁面直接按「▶ 播放」，用本機播放器播放 Jellyfin 裡的影片，效果跟在 Jellyfin 網頁裡按播放一樣。
+Press "▶ 播放" (Play) on a [Seerr](https://github.com/seerr-team/seerr) (Jellyseerr) movie or series page and the video from your Jellyfin server opens in your local media player, exactly like pressing Play in the Jellyfin web UI.
 
-這支腳本**只負責 Seerr 這一端**，真正開播放器、回傳觀看進度的是 [kjtsune/embyToLocalPlayer](https://github.com/kjtsune/embyToLocalPlayer) 的本機程式。請先把 embyToLocalPlayer 裝好、在 Jellyfin 網頁上能正常用本機播放器播放，再裝這支。
+This userscript **only handles the Seerr side**. Opening the player and reporting watch progress back to Jellyfin is done by the local helper program of [kjtsune/embyToLocalPlayer](https://github.com/kjtsune/embyToLocalPlayer). Install embyToLocalPlayer first and make sure local playback works from the Jellyfin web UI, then install this script.
 
-## 功能
+The script's interface text is in Traditional Chinese.
 
-- **電影頁、影集頁頁首**：原本的「Play on Jellyfin」換成「▶ 播放」；「開啟 Jellyfin」移到旁邊箭頭打開的選單第一項（原本的「觀看預告片」還在）。
-- **影集頁頁首的播放**：播 Jellyfin「接著看」的那一集；滑鼠停在按鈕上會顯示是哪一集（例如「S02E05 2.3_邏輯炸彈.hc」，集名跟 Seerr 頁面一致）。全部看完時從第 1 季第 1 集開始。
-- **逐集清單**：每一集的日期旁邊有「▶ 播放」小標籤（觸控也點得到）；滑鼠移到縮圖上，縮圖中間會出現圓形 ▶。Jellyfin 裡沒有的集數不會出現按鈕。
-- **提示**：播放時右下角跳出跟 embyToLocalPlayer 同樣式的卡片（影集名＋集數集名，或片名＋年份）；Jellyfin 登入失效、本機程式沒開、連不到 Jellyfin 時也會告訴你原因。
+## Features
 
-## 安裝
+![Header: Play and Open Jellyfin](docs/img/header.png)
 
-1. 瀏覽器裝 [Tampermonkey](https://www.tampermonkey.net/)。
-2. 點這裡安裝腳本：[embyToLocalPlayer-Seerr.user.js](https://raw.githubusercontent.com/bgtsai/embyToLocalPlayer-Seerr/main/embyToLocalPlayer-Seerr.user.js)
-3. **打開一次你的 Jellyfin 網頁並登入**。腳本會在 Jellyfin 頁面把登入資料存起來給 Seerr 用（Seerr 的網頁讀不到 Jellyfin 的登入狀態）。
-4. 回到 Seerr 按「▶ 播放」。
+- **Movie and series header**: the original "Play on Jellyfin" button becomes "▶ 播放" (Play). "開啟 Jellyfin" (Open Jellyfin) moves to the first item of the dropdown next to it; "Watch Trailer" is still there.
+- **Series header Play**: plays Jellyfin's "Next Up" episode. Hovering over the button shows which one (for example "S02E05 2.3_邏輯炸彈.hc", using the same episode title Seerr shows). When everything has been watched, it starts from S01E01.
+- **Episode list**: every episode gets a small "▶ 播放" tag next to its air date (works on touch screens), and a round ▶ appears over the thumbnail on mouse hover. Episodes that are not in Jellyfin get no buttons.
+
+![Episode list: tags and thumbnail play button](docs/img/episodes.png)
+
+- **Notifications**: a card in the same style as embyToLocalPlayer's own notification (series or movie title, plus episode or year). Expired Jellyfin login, the local program not running, or Jellyfin being unreachable are reported with the reason.
+
+![Playback card](docs/img/playcard.png)
+
+## Install
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) in your browser.
+2. Install the script: [embyToLocalPlayer-Seerr.user.js](https://raw.githubusercontent.com/bgtsai/embyToLocalPlayer-Seerr/main/embyToLocalPlayer-Seerr.user.js)
+3. **Open your Jellyfin web UI once while logged in** and stay a few seconds. The script saves your login there for Seerr to use (a Seerr page cannot read Jellyfin's login).
+4. Go back to Seerr and press "▶ 播放".
 
 > [!IMPORTANT]
-> 腳本只在兩個埠上啟動：**5055**（Seerr 的預設埠）與 **8096 的 /web/**（Jellyfin 網頁的預設埠，存登入資料用）。如果你的 Seerr 或 Jellyfin 用網域或其他埠（例如 `https://seerr.example.com`），到 Tampermonkey → 這支腳本 →「設定」→「使用者包括（User includes）」加上你的網址（例如 `https://seerr.example.com/*`）。
+> The script only runs on two ports: **5055** (Seerr's default) and **8096 `/web/`** (Jellyfin web's default, used to save the login). If your Seerr or Jellyfin uses a domain name or another port (for example `https://seerr.example.com`), add your address in Tampermonkey → this script → Settings → "User includes" (for example `https://seerr.example.com/*`).
 >
-> 埠號用 `@include` 正規表示式限定，因為瀏覽器的 `@match` 規則不支援埠號。
+> Ports are matched with `@include` regular expressions because browser `@match` patterns do not support port numbers.
 
-## 怎麼運作
+## How it works
 
-1. 在 Jellyfin 網頁上：讀目前登入的權杖、使用者、裝置代號，存進 Tampermonkey 的儲存空間。
-2. 在 Seerr 網頁上：用 Seerr 自己的 API 查這部影片在 Jellyfin 的代號（`jellyfinMediaId`），向 Jellyfin 取播放資料（直接用網頁的 fetch，Jellyfin 本身允許跨來源，所以不需要 Tampermonkey 的跨來源授權；不行時才改用 Tampermonkey 的請求），照 embyToLocalPlayer 腳本的格式送到本機程式（`http://127.0.0.1:58000/embyToLocalPlayer/`）。
-3. 播完的進度由本機程式回報給 Jellyfin，跟在 Jellyfin 網頁裡播放一樣。
+1. On the Jellyfin web UI: read the current login token, user and device ID, and save them in Tampermonkey's storage.
+2. On Seerr: ask Seerr's own API for the item's Jellyfin ID (`jellyfinMediaId`), fetch playback info from Jellyfin, and send it to the local program (`http://127.0.0.1:58000/embyToLocalPlayer/`) in the same format the embyToLocalPlayer userscript uses. Jellyfin is called with a plain `fetch` (Jellyfin allows cross-origin requests, so no Tampermonkey permission prompt is needed); Tampermonkey's request is only a fallback.
+3. The local program reports progress back to Jellyfin when playback ends, just like playing from the Jellyfin web UI.
 
-用的是你在 Jellyfin 登入的權杖，所以播放進度、已看標記會記在你的帳號下。**不使用 Jellyfin 的 API 金鑰**：實測 API 金鑰不屬於任何使用者，本機程式用它回報進度時，進度不會記到你的帳號。
+Your own Jellyfin login token is used, so watch progress and played status go to your account. **Jellyfin API keys are not used**: tested, an API key belongs to no user, so progress reported with it is not recorded to your account.
 
-## 常見狀況
+## Troubleshooting
 
-| 看到的提示 | 原因與處理 |
+| Message | Cause and fix |
 |---|---|
-| Jellyfin 登入已失效，請重新登入 | 還沒在這個瀏覽器開過 Jellyfin，或 Jellyfin 的登入失效了。按提示框裡的「開啟 Jellyfin」登入一次，再回 Seerr 按播放。 |
-| 本機播放程式沒有回應 | embyToLocalPlayer 的本機程式沒開。 |
-| 播放失敗（HTTP 404） | Seerr 記錄的 Jellyfin 代號已經不存在（例如影片在 Jellyfin 被刪除後重新加入）。在 Seerr 重新同步媒體庫。 |
-| 播放失敗（連不到 Jellyfin 伺服器） | Jellyfin 沒開，或 Tampermonkey 詢問能不能連到 Jellyfin 時選了拒絕。 |
-| 無法向 Jellyfin 取得集數 | 逐集按鈕與頁首提示要向 Jellyfin 查資料，這一步失敗了，提示會寫原因。「Tampermonkey 擋下了跨來源請求」：到 Tampermonkey → 這支腳本 →「設定」，在 XHR 安全性的「使用者網域白名單」加上 Jellyfin 的位址；或重新安裝腳本，出現詢問時按允許。 |
-| 沒有出現「▶ 播放」 | Seerr 不在 5055 埠（見上面的「使用者包括」），或這部影片 Seerr 還沒對應到 Jellyfin（頁首沒有「Play on Jellyfin」時就不會有）。 |
+| Jellyfin 登入已失效，請重新登入 (Jellyfin login expired) | You have not opened Jellyfin in this browser yet, or the login expired. Press "開啟 Jellyfin" in the notification, log in, then press Play on Seerr again. |
+| 本機播放程式沒有回應 (Local program not responding) | The embyToLocalPlayer local program is not running. |
+| 無法向 Jellyfin 取得集數 (Cannot get episodes from Jellyfin) | Looking up episodes or Next Up failed; the notification gives the reason (timeout, HTTP error, unreachable). Common causes: Jellyfin is down, or the Jellyfin address Seerr has is not reachable from your browser. |
+| 播放失敗（HTTP 404） (Playback failed, HTTP 404) | The Jellyfin ID Seerr has no longer exists (for example the item was removed and re-added in Jellyfin). Re-sync the library in Seerr. |
+| No "▶ 播放" button | Seerr is not on port 5055 (see "User includes" above), or Seerr has not matched this item to Jellyfin yet (no "Play on Jellyfin" in the header means no Play button either). |
 
-## 測試
+## Tests
 
-`tests/` 裡是端到端測試：假的 Seerr、Jellyfin 與本機程式，加上 Tampermonkey API 的替身。
+`tests/` contains end-to-end tests with fake Seerr, Jellyfin and local program servers, plus stand-ins for the Tampermonkey APIs.
 
 ```
 pip install playwright && python3 -m playwright install chromium
-python3 tests/run_tests.py            # 可加 --browser firefox
-python3 tests/mutants.py              # 反證：把腳本逐條改壞，每條都要讓測試失敗
+python3 tests/run_tests.py            # add --browser firefox for Firefox
+python3 tests/mutants.py              # mutation check: every deliberately broken copy must fail the tests
+python3 tests/screenshots.py          # retake the README screenshots
 ```
 
-## 授權
+## License
 
-MIT。送給本機程式的資料格式參考 [kjtsune/embyToLocalPlayer](https://github.com/kjtsune/embyToLocalPlayer)（Apache-2.0）的腳本與本機程式；本 repo 沒有包含它的程式碼。
+MIT. The data format sent to the local program follows the userscript and local program of [kjtsune/embyToLocalPlayer](https://github.com/kjtsune/embyToLocalPlayer) (Apache-2.0); no code from it is included in this repo.
