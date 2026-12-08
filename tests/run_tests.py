@@ -61,7 +61,21 @@ def toast_text(pg, kind):
         return pg.inner_text(f'.etlps-toast[data-kind="{kind}"]')
     except Exception: return None
 
+def header_check():
+    """@include 的正規表示式照 Tampermonkey 的寫法（/…/）取出，逐一比對網址；不能有 @match（埠號在 @match 無效）。"""
+    import re
+    head = SRC.split('==/UserScript==')[0]
+    check('標頭沒有 @match（@match 不支援埠號）', '@match' not in head)
+    pats = [re.compile(m.group(1)) for m in re.finditer(r'@include\s+/(.+)/\s*$', head, re.M)]
+    hit = lambda u: any(p.search(u) for p in pats)
+    for u, want in [('http://192.168.1.118:5055/tv/62560', True), ('https://seerr.local:5055/movie/1', True),
+                    ('http://192.168.1.118:8096/web/index.html#/details?id=x', True), ('http://192.168.1.118:8096/web/', True),
+                    ('http://192.168.1.118:8096/Items/x', False), ('http://192.168.1.118/web/', False),
+                    ('https://example.com/web/index.html', False), ('http://192.168.1.118:15055/', False)]:
+        check(f'啟動範圍 {u} → {"啟動" if want else "不啟動"}', hit(u) == want)
+
 def main():
+    header_check()
     F.start()
     with sync_playwright() as p:
         br = getattr(p, A.browser).launch()

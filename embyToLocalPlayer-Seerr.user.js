@@ -1,18 +1,15 @@
 // ==UserScript==
 // @name         embyToLocalPlayer-Seerr
 // @namespace    https://github.com/bgtsai/embyToLocalPlayer-Seerr
-// @version      0.1.0
+// @version      0.1.1
 // @description  在 Seerr 頁面直接用本機播放器播放 Jellyfin 影片（需要 embyToLocalPlayer 的本機程式）
 // @author       bgtsai
 // @homepageURL  https://github.com/bgtsai/embyToLocalPlayer-Seerr
 // @supportURL   https://github.com/bgtsai/embyToLocalPlayer-Seerr/issues
 // @downloadURL  https://raw.githubusercontent.com/bgtsai/embyToLocalPlayer-Seerr/main/embyToLocalPlayer-Seerr.user.js
 // @updateURL    https://raw.githubusercontent.com/bgtsai/embyToLocalPlayer-Seerr/main/embyToLocalPlayer-Seerr.user.js
-// @match        *://*:5055/*
-// @match        *://*/web/index.html*
-// @match        *://*/*/web/index.html*
-// @match        *://*/web/
-// @match        *://*/*/web/
+// @include      /^https?:\/\/[^\/]+:5055\//
+// @include      /^https?:\/\/[^\/]+:8096\/web\//
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -26,6 +23,8 @@
 /*
  * 兩種頁面各做一件事：
  * - Jellyfin 網頁：把目前登入的權杖、裝置資料存進 GM 儲存（Seerr 讀不到 Jellyfin 的 localStorage）。
+ * 啟動範圍用 @include 正規表示式限定埠號（Seerr 5055、Jellyfin 8096）：瀏覽器的 @match 規則不支援埠號
+ * （Firefox 忽略、Chrome 拒絕），v0.1.0 寫 *://*:5055/* 結果完全沒載入。
  * - Seerr 網頁：加「▶ 播放」，向 Jellyfin 取播放資料，交給 embyToLocalPlayer 的本機程式（127.0.0.1:58000）。
  * 送給本機程式的資料格式照 embyToLocalPlayer 腳本 deailWithItemInfo() 與本機程式 data_parser.py
  * parse_received_data_emby() 實際讀的欄位組成；Jellyfin 路徑不能含 /emby/（本機程式靠它分辨 Emby）。

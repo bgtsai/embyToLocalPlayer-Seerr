@@ -15,6 +15,8 @@ MUTANTS = [
   ('成功提示不寫集名', "toast({ kind: 'ok', title: '已交給本機播放器', sub,", "toast({ kind: 'ok', title: '已交給本機播放器', sub: '',"),
   ('拿資料時不轉圈', "setBusy: (b) => a.classList.toggle('etlps-busy', b),", "setBusy: () => {},"),
   ('本機程式失敗也當成功', "if (r.status >= 400) throw", "if (false) throw"),
+  ('啟動範圍改回 @match 埠號', "// @include      /^https?:\\/\\/[^\\/]+:5055\\//", "// @match        *://*:5055/*"),
+  ('Seerr 埠號比對不錨定開頭（15055 也會中）', "[^\\/]+:5055", "[^\\/]*5055"),
 ]
 browser = sys.argv[sys.argv.index('--browser') + 1] if '--browser' in sys.argv else 'chromium'
 src = open(SRC, encoding='utf-8').read(); bad = 0

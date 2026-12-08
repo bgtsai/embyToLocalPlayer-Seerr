@@ -19,7 +19,9 @@
 4. 回到 Seerr 按「▶ 播放」。第一次播放時 Tampermonkey 會問能不能連到 Jellyfin 伺服器，選「總是允許」。
 
 > [!IMPORTANT]
-> 腳本預設只在 **5055 埠**（Seerr 的預設埠）上啟動。如果你的 Seerr 用網域或其他埠（例如 `https://seerr.example.com`），到 Tampermonkey →這支腳本 →「設定」→「使用者比對」加上你的網址（例如 `https://seerr.example.com/*`）。
+> 腳本只在兩個埠上啟動：**5055**（Seerr 的預設埠）與 **8096 的 /web/**（Jellyfin 網頁的預設埠，存登入資料用）。如果你的 Seerr 或 Jellyfin 用網域或其他埠（例如 `https://seerr.example.com`），到 Tampermonkey → 這支腳本 →「設定」→「使用者包括（User includes）」加上你的網址（例如 `https://seerr.example.com/*`）。
+>
+> 埠號用 `@include` 正規表示式限定，因為瀏覽器的 `@match` 規則不支援埠號。
 
 ## 怎麼運作
 
@@ -37,7 +39,7 @@
 | 本機播放程式沒有回應 | embyToLocalPlayer 的本機程式沒開。 |
 | 播放失敗（HTTP 404） | Seerr 記錄的 Jellyfin 代號已經不存在（例如影片在 Jellyfin 被刪除後重新加入）。在 Seerr 重新同步媒體庫。 |
 | 播放失敗（連不到 Jellyfin 伺服器） | Jellyfin 沒開，或 Tampermonkey 詢問能不能連到 Jellyfin 時選了拒絕。 |
-| 沒有出現「▶ 播放」 | Seerr 不在 5055 埠（見上面的「使用者比對」），或這部影片 Seerr 還沒對應到 Jellyfin（頁首沒有「Play on Jellyfin」時就不會有）。 |
+| 沒有出現「▶ 播放」 | Seerr 不在 5055 埠（見上面的「使用者包括」），或這部影片 Seerr 還沒對應到 Jellyfin（頁首沒有「Play on Jellyfin」時就不會有）。 |
 
 ## 測試
 
